@@ -103,11 +103,13 @@ struct CommentThreadView: View {
                             Image(systemName: isCollapsed ? "plus.square" : "minus.square")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                                .frame(minWidth: 36, minHeight: 32)
+                                .frame(minWidth: 44, minHeight: 44)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(isCollapsed ? "Expand comment thread" : "Collapse comment thread")
+                        .accessibilityValue(isCollapsed ? "Collapsed" : "Expanded")
+                        .accessibilityHint("Double tap to toggle replies")
                     }
                 }
 

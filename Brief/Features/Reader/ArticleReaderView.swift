@@ -73,6 +73,7 @@ struct ArticleReaderView: View {
                 ShareLink(item: viewModel.article.shareURL) {
                     Image(systemName: "square.and.arrow.up")
                 }
+                .accessibilityLabel("Share article")
 
                 Button {
                     if let url = viewModel.article.url, viewModel.canOpenOriginalOnline {

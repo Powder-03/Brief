@@ -9,11 +9,17 @@ import SwiftUI
 import UIKit
 
 struct OfflineContentBlocksView: View {
+    @ScaledMetric(relativeTo: .body) private var dynamicTypeBaseline: CGFloat = 17
+
     let content: OfflineArticleContent
     let fontSize: ReaderFontSize
     let isOnline: Bool
     let localImage: (String) -> UIImage?
     let onLoadLocalImage: (String) async -> Void
+
+    private var scaledBodySize: Double {
+        fontSize.bodyPointSize * (Double(dynamicTypeBaseline) / 17.0)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -21,7 +27,7 @@ struct OfflineContentBlocksView: View {
 
             if content.blocks.isEmpty {
                 Text("No readable paragraphs were found in this page.")
-                    .font(.system(size: fontSize.bodyPointSize))
+                    .font(.system(size: scaledBodySize))
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 8)
             } else {
@@ -57,7 +63,7 @@ struct OfflineContentBlocksView: View {
 
         case .paragraph(_, let text):
             Text(text)
-                .font(.system(size: fontSize.bodyPointSize))
+                .font(.system(size: scaledBodySize))
                 .foregroundStyle(.primary)
                 .lineSpacing(6)
                 .fixedSize(horizontal: false, vertical: true)
@@ -70,7 +76,7 @@ struct OfflineContentBlocksView: View {
                     .frame(width: 3)
 
                 Text(text)
-                    .font(.system(size: max(14, fontSize.bodyPointSize - 1)))
+                    .font(.system(size: max(14, scaledBodySize - 1)))
                     .italic()
                     .foregroundStyle(.secondary)
                     .lineSpacing(5)
@@ -82,7 +88,7 @@ struct OfflineContentBlocksView: View {
         case .codeBlock(_, let text):
             ScrollView(.horizontal, showsIndicators: true) {
                 Text(text)
-                    .font(.system(size: max(13, fontSize.bodyPointSize - 2), design: .monospaced))
+                    .font(.system(size: max(13, scaledBodySize - 2), design: .monospaced))
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
                     .padding(12)
@@ -96,12 +102,12 @@ struct OfflineContentBlocksView: View {
         case .listItem(_, let ordered, let index, let text):
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(ordered ? "\(index)." : "•")
-                    .font(.system(size: fontSize.bodyPointSize, weight: .semibold))
+                    .font(.system(size: scaledBodySize, weight: .semibold))
                     .foregroundStyle(AppTheme.brand)
                     .frame(minWidth: 18, alignment: .trailing)
 
                 Text(text)
-                    .font(.system(size: fontSize.bodyPointSize))
+                    .font(.system(size: scaledBodySize))
                     .foregroundStyle(.primary)
                     .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
@@ -216,6 +222,6 @@ struct OfflineContentBlocksView: View {
         default:
             offset = 1
         }
-        return fontSize.bodyPointSize + offset
+        return scaledBodySize + offset
     }
 }

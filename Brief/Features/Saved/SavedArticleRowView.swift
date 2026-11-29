@@ -87,7 +87,8 @@ struct SavedArticleRowView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.brand)
                             .buttonStyle(.borderless)
-                            .frame(minWidth: 44, minHeight: 32)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .accessibilityLabel("Retry offline download")
                     }
                 }
                 .font(.caption2)
