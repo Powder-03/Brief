@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct SavedTabView: View {
+    @Environment(AppEnvironment.self) private var environment
     @Bindable var viewModel: SavedTabViewModel
     @State private var isShowingClearConfirmation = false
 
@@ -23,6 +24,9 @@ struct SavedTabView: View {
                 contentView
             }
             .navigationTitle("Saved")
+            .navigationDestination(for: Article.self) { article in
+                ArticleReaderView(makeViewModel: environment.makeReaderViewModel(article: article))
+            }
             .searchable(
                 text: $viewModel.searchText,
                 prompt: "Search saved headlines & article text..."
@@ -172,23 +176,25 @@ struct SavedTabView: View {
         } else {
             List {
                 ForEach(viewModel.filteredSnapshots) { snapshot in
-                    SavedArticleRowView(
-                        snapshot: snapshot,
-                        thumbnail: viewModel.thumbnail(for: snapshot.heroImageRelativePath),
-                        onLoadThumbnail: {
-                            await viewModel.loadThumbnailIfNeeded(relativePath: snapshot.heroImageRelativePath)
-                        },
-                        onRetry: {
-                            Task {
-                                await viewModel.retryDownload(storyID: snapshot.id)
+                    NavigationLink(value: snapshot.article) {
+                        SavedArticleRowView(
+                            snapshot: snapshot,
+                            thumbnail: viewModel.thumbnail(for: snapshot.heroImageRelativePath),
+                            onLoadThumbnail: {
+                                await viewModel.loadThumbnailIfNeeded(relativePath: snapshot.heroImageRelativePath)
+                            },
+                            onRetry: {
+                                Task {
+                                    await viewModel.retryDownload(storyID: snapshot.id)
+                                }
+                            },
+                            onDelete: {
+                                Task {
+                                    await viewModel.deleteArticle(storyID: snapshot.id)
+                                }
                             }
-                        },
-                        onDelete: {
-                            Task {
-                                await viewModel.deleteArticle(storyID: snapshot.id)
-                            }
-                        }
-                    )
+                        )
+                    }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             Task {

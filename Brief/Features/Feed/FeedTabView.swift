@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct FeedTabView: View {
+    @Environment(AppEnvironment.self) private var environment
     @Bindable var viewModel: FeedTabViewModel
 
     private static let cachedDateFormatter: RelativeDateTimeFormatter = {
@@ -42,6 +43,9 @@ struct FeedTabView: View {
                 contentView
             }
             .navigationTitle("Brief")
+            .navigationDestination(for: Article.self) { article in
+                ArticleReaderView(makeViewModel: environment.makeReaderViewModel(article: article))
+            }
             .searchable(
                 text: Binding(
                     get: { viewModel.query.searchText },
@@ -174,9 +178,11 @@ struct FeedTabView: View {
         } else {
             List {
                 ForEach(viewModel.articles) { article in
-                    ArticleRowView(article: article) {
-                        Task {
-                            await viewModel.toggleBookmark(for: article)
+                    NavigationLink(value: article) {
+                        ArticleRowView(article: article) {
+                            Task {
+                                await viewModel.toggleBookmark(for: article)
+                            }
                         }
                     }
                     .onAppear {

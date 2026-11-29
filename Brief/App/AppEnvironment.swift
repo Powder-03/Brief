@@ -82,4 +82,14 @@ final class AppEnvironment {
         recoveryTask?.cancel()
         connectivityTask?.cancel()
     }
+
+    func makeReaderViewModel(article: Article) -> ArticleReaderViewModel {
+        ArticleReaderViewModel(
+            article: article,
+            apiClient: apiClient,
+            hnService: hnService,
+            offlineStorage: offlineStorageService,
+            networkMonitor: networkMonitor
+        )
+    }
 }
