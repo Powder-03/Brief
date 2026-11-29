@@ -112,8 +112,29 @@ nonisolated struct SavedArticleSnapshot: Identifiable, Equatable, Sendable {
     let estimatedReadingMinutes: Int
     let byteSize: Int64
     let excerpt: String
+    let plainTextIndex: String
     let heroImageRelativePath: String?
     let lastErrorMessage: String?
+
+    init(
+        article: Article,
+        savedAt: Date,
+        estimatedReadingMinutes: Int,
+        byteSize: Int64,
+        excerpt: String,
+        plainTextIndex: String = "",
+        heroImageRelativePath: String? = nil,
+        lastErrorMessage: String? = nil
+    ) {
+        self.article = article
+        self.savedAt = savedAt
+        self.estimatedReadingMinutes = estimatedReadingMinutes
+        self.byteSize = byteSize
+        self.excerpt = excerpt
+        self.plainTextIndex = plainTextIndex
+        self.heroImageRelativePath = heroImageRelativePath
+        self.lastErrorMessage = lastErrorMessage
+    }
 }
 
 nonisolated enum SavedFilter: String, CaseIterable, Identifiable, Sendable {

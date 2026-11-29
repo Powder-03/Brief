@@ -20,6 +20,7 @@ final class AppEnvironment {
     var storageWarningMessage: String?
 
     let feedViewModel: FeedTabViewModel
+    let savedViewModel: SavedTabViewModel
 
     private var recoveryTask: Task<Void, Never>?
     private var connectivityTask: Task<Void, Never>?
@@ -58,6 +59,7 @@ final class AppEnvironment {
             offlineStorage: storageService,
             networkMonitor: networkMonitor
         )
+        self.savedViewModel = SavedTabViewModel(offlineStorage: storageService)
 
         if startBackgroundSync {
             self.recoveryTask = Task<Void, Never> { [weak storageService] in

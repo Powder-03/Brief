@@ -604,6 +604,7 @@ actor OfflinePersistenceWorker {
             estimatedReadingMinutes: entity.estimatedReadingMinutes,
             byteSize: entity.totalAssetBytes + Int64(entity.contentJSONData?.count ?? 0),
             excerpt: entity.excerpt,
+            plainTextIndex: entity.plainTextIndex,
             heroImageRelativePath: entity.heroImageRelativePath,
             lastErrorMessage: entity.lastErrorMessage
         )

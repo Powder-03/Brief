@@ -24,18 +24,11 @@ struct MainTabView: View {
                 }
                 .tag(AppTab.discover)
 
-            NavigationStack {
-                EmptyStateView(
-                    systemImage: "bookmark.fill",
-                    title: "Saved for Offline",
-                    subtitle: "Bookmarked stories and full offline reading packages will appear here."
-                )
-                .navigationTitle("Saved")
-            }
-            .tabItem {
-                Label("Saved", systemImage: "bookmark.fill")
-            }
-            .tag(AppTab.saved)
+            SavedTabView(viewModel: environment.savedViewModel)
+                .tabItem {
+                    Label("Saved", systemImage: "bookmark.fill")
+                }
+                .tag(AppTab.saved)
         }
         .tint(AppTheme.brand)
         .safeAreaInset(edge: .top, spacing: 0) {
