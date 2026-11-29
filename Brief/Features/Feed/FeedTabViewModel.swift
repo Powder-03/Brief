@@ -3,7 +3,7 @@
 //  Brief
 //
 //  Observable view model driving infinite-scroll discovery, debounced search,
-//  tab/sort filtering, deduplication, and inline pagination retry.
+//  tab-scoped offline feed caching, and live bookmark synchronization.
 //
 
 import Foundation
@@ -21,6 +21,8 @@ final class FeedTabViewModel {
     }
 
     private let hnService: HNServiceProtocol
+    private let offlineStorage: OfflineStorageServiceProtocol
+    private let networkMonitor: NetworkMonitorProtocol
 
     var articles: [Article] = []
     var query: FeedQuery = FeedQuery()
@@ -31,13 +33,29 @@ final class FeedTabViewModel {
 
     private var nextCursor: FeedCursor?
     private var seenStoryIDs: Set<Int> = []
+    private var savedSnapshots: [Int: SavedArticleSnapshot] = [:]
+    private var hasLoadedSavedSnapshots: Bool = false
     private var activeLoadTask: Task<Void, Never>?
     private var searchDebounceTask: Task<Void, Never>?
+    private var savedObservationTask: Task<Void, Never>?
     private var requestGeneration: Int = 0
     private var hasLoadedOnce: Bool = false
 
-    init(hnService: HNServiceProtocol) {
+    init(
+        hnService: HNServiceProtocol,
+        offlineStorage: OfflineStorageServiceProtocol,
+        networkMonitor: NetworkMonitorProtocol
+    ) {
         self.hnService = hnService
+        self.offlineStorage = offlineStorage
+        self.networkMonitor = networkMonitor
+        startObservingSavedSnapshots()
+    }
+
+    isolated deinit {
+        activeLoadTask?.cancel()
+        searchDebounceTask?.cancel()
+        savedObservationTask?.cancel()
     }
 
     func loadIfNeeded() async {
@@ -72,7 +90,7 @@ final class FeedTabViewModel {
         }
 
         let debounceDuration = AppConfig.searchDebounceMilliseconds
-        searchDebounceTask = Task { [weak self] in
+        searchDebounceTask = Task<Void, Never> { [weak self] in
             try? await Task.sleep(for: .milliseconds(debounceDuration))
             guard let self, !Task.isCancelled else { return }
             self.restartFeedLoad(cancelSearchTask: false)
@@ -108,7 +126,33 @@ final class FeedTabViewModel {
         startNextPageLoad(cursor: cursor)
     }
 
-    // MARK: - Internal Loading Pipeline
+    func toggleBookmark(for article: Article) async {
+        if savedSnapshots[article.id] != nil || article.isSaved {
+            await offlineStorage.removeSavedArticle(storyID: article.id)
+        } else {
+            await offlineStorage.saveArticle(article)
+        }
+    }
+
+    // MARK: - Internal Loading & Sync Pipeline
+
+    private func startObservingSavedSnapshots() {
+        let stream = offlineStorage.observeSavedSnapshots()
+        savedObservationTask = Task<Void, Never> { [weak self] in
+            for await snapshots in stream {
+                guard let self, !Task.isCancelled else { break }
+                self.savedSnapshots = snapshots
+                self.hasLoadedSavedSnapshots = true
+                self.reconcileSavedStateOnArticles()
+            }
+        }
+    }
+
+    private func ensureSavedSnapshotsLoaded() async {
+        guard !hasLoadedSavedSnapshots else { return }
+        savedSnapshots = await offlineStorage.currentSavedSnapshots()
+        hasLoadedSavedSnapshots = true
+    }
 
     private func restartFeedLoad(cancelSearchTask: Bool = true) {
         if cancelSearchTask {
@@ -127,7 +171,7 @@ final class FeedTabViewModel {
         lastCachedAt = nil
         paginationState = .loadingInitial
 
-        activeLoadTask = Task { [weak self] in
+        activeLoadTask = Task<Void, Never> { [weak self] in
             await self?.performInitialLoad(
                 query: activeQuery,
                 generation: generation,
@@ -170,7 +214,7 @@ final class FeedTabViewModel {
         let activeQuery = query
         paginationState = .loadingNextPage
 
-        activeLoadTask = Task { [weak self] in
+        activeLoadTask = Task<Void, Never> { [weak self] in
             await self?.performNextPageLoad(
                 query: activeQuery,
                 cursor: cursor,
@@ -184,14 +228,28 @@ final class FeedTabViewModel {
         generation: Int,
         preserveExisting: Bool
     ) async {
+        await ensureSavedSnapshotsLoaded()
+        guard generation == requestGeneration, !Task.isCancelled else { return }
+
+        if !networkMonitor.currentStatus.isConnected {
+            await loadOfflineFallback(
+                query: query,
+                generation: generation,
+                preserveExisting: preserveExisting,
+                underlyingError: APIError.networkError("No internet connection.")
+            )
+            return
+        }
+
         do {
             let page = try await hnService.fetchFeed(query: query, cursor: .initial)
             guard generation == requestGeneration, !Task.isCancelled else { return }
 
             var freshSeen: Set<Int> = []
             let deduped = page.articles.filter { freshSeen.insert($0.id).inserted }
+            let reconciled = applyingSavedState(to: deduped)
 
-            articles = deduped
+            articles = reconciled
             seenStoryIDs = freshSeen
             nextCursor = page.nextCursor
             refreshErrorMessage = nil
@@ -199,17 +257,72 @@ final class FeedTabViewModel {
             lastCachedAt = page.cachedAt
             hasLoadedOnce = true
             paginationState = (page.hasMore && page.nextCursor != nil) ? .idle : .exhausted
+
+            // Only cache fixed browse tabs; transient search queries never pollute cached feeds.
+            if let cacheKey = query.cacheKey {
+                await offlineStorage.cacheFeedPage(
+                    feedKey: cacheKey,
+                    articles: reconciled,
+                    startingRank: 0,
+                    replaceExisting: true
+                )
+            }
         } catch is CancellationError {
             return
         } catch APIError.cancelled {
             return
         } catch {
             guard generation == requestGeneration, !Task.isCancelled else { return }
-            if preserveExisting && !articles.isEmpty {
-                refreshErrorMessage = error.localizedDescription
-            } else {
-                paginationState = .failedInitial(error.localizedDescription)
-            }
+            await loadOfflineFallback(
+                query: query,
+                generation: generation,
+                preserveExisting: preserveExisting,
+                underlyingError: error
+            )
+        }
+    }
+
+    private func loadOfflineFallback(
+        query: FeedQuery,
+        generation: Int,
+        preserveExisting: Bool,
+        underlyingError: Error
+    ) async {
+        let cachedPage = await offlineStorage.loadCachedFeed(
+            feedKey: query.tab.rawValue,
+            searchText: query.trimmedSearchText
+        )
+        guard generation == requestGeneration, !Task.isCancelled else { return }
+
+        if !cachedPage.articles.isEmpty {
+            var freshSeen: Set<Int> = []
+            let deduped = cachedPage.articles.filter { freshSeen.insert($0.id).inserted }
+            articles = applyingSavedState(to: deduped)
+            seenStoryIDs = freshSeen
+            nextCursor = nil
+            refreshErrorMessage = nil
+            isShowingCachedData = true
+            lastCachedAt = cachedPage.cachedAt
+            hasLoadedOnce = true
+            paginationState = .exhausted
+            return
+        }
+
+        if !query.trimmedSearchText.isEmpty && !networkMonitor.currentStatus.isConnected {
+            articles = []
+            seenStoryIDs.removeAll()
+            nextCursor = nil
+            isShowingCachedData = true
+            lastCachedAt = nil
+            hasLoadedOnce = true
+            paginationState = .exhausted
+            return
+        }
+
+        if preserveExisting && !articles.isEmpty {
+            refreshErrorMessage = underlyingError.localizedDescription
+        } else {
+            paginationState = .failedInitial(underlyingError.localizedDescription)
         }
     }
 
@@ -236,8 +349,18 @@ final class FeedTabViewModel {
                 }
             }
 
-            if !unseen.isEmpty {
-                articles.append(contentsOf: unseen)
+            let startingRank = articles.count
+            let reconciledUnseen = applyingSavedState(to: unseen)
+            if !reconciledUnseen.isEmpty {
+                articles.append(contentsOf: reconciledUnseen)
+                if let cacheKey = query.cacheKey {
+                    await offlineStorage.cacheFeedPage(
+                        feedKey: cacheKey,
+                        articles: reconciledUnseen,
+                        startingRank: startingRank,
+                        replaceExisting: false
+                    )
+                }
             }
 
             if unseen.isEmpty || !page.hasMore || page.nextCursor == nil {
@@ -255,6 +378,24 @@ final class FeedTabViewModel {
             guard generation == requestGeneration, !Task.isCancelled else { return }
             paginationState = .failedPage(error.localizedDescription)
         }
+    }
+
+    private func applyingSavedState(to items: [Article]) -> [Article] {
+        items.map { item in
+            var copy = item
+            if let snapshot = savedSnapshots[item.id] {
+                copy.isSaved = true
+                copy.offlineStatus = snapshot.article.offlineStatus
+            } else {
+                copy.isSaved = false
+                copy.offlineStatus = .none
+            }
+            return copy
+        }
+    }
+
+    private func reconcileSavedStateOnArticles() {
+        articles = applyingSavedState(to: articles)
     }
 
     private func adjustedCursorForTieOrOverlap(

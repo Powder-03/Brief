@@ -15,5 +15,11 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .environment(AppEnvironment(networkMonitor: NetworkMonitor(startMonitoring: false)))
+        .environment(
+            AppEnvironment(
+                networkMonitor: NetworkMonitor(startMonitoring: false),
+                inMemoryPersistence: true,
+                startBackgroundSync: false
+            )
+        )
 }

@@ -47,5 +47,11 @@ struct MainTabView: View {
 
 #Preview {
     MainTabView()
-        .environment(AppEnvironment(networkMonitor: NetworkMonitor(startMonitoring: false)))
+        .environment(
+            AppEnvironment(
+                networkMonitor: NetworkMonitor(startMonitoring: false),
+                inMemoryPersistence: true,
+                startBackgroundSync: false
+            )
+        )
 }

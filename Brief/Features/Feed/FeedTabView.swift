@@ -10,6 +10,12 @@ import SwiftUI
 struct FeedTabView: View {
     @Bindable var viewModel: FeedTabViewModel
 
+    private static let cachedDateFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return formatter
+    }()
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -17,6 +23,10 @@ struct FeedTabView: View {
 
                 if !viewModel.query.trimmedSearchText.isEmpty {
                     searchSortBar
+                }
+
+                if viewModel.isShowingCachedData {
+                    cachedBannerBar
                 }
 
                 if let refreshError = viewModel.refreshErrorMessage {
@@ -102,6 +112,30 @@ struct FeedTabView: View {
         .background(.secondary.opacity(0.06))
     }
 
+    private var cachedBannerBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "internaldrive")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            if let cachedAt = viewModel.lastCachedAt {
+                Text("Showing cached \(viewModel.query.tab.title) stories • updated \(Self.cachedDateFormatter.localizedString(for: cachedAt, relativeTo: .now))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Showing cached \(viewModel.query.tab.title) stories")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(.secondary.opacity(0.06))
+    }
+
     @ViewBuilder
     private var contentView: some View {
         if viewModel.articles.isEmpty {
@@ -140,10 +174,14 @@ struct FeedTabView: View {
         } else {
             List {
                 ForEach(viewModel.articles) { article in
-                    ArticleRowView(article: article)
-                        .onAppear {
-                            viewModel.loadNextPageIfNeeded(currentArticleID: article.id)
+                    ArticleRowView(article: article) {
+                        Task {
+                            await viewModel.toggleBookmark(for: article)
                         }
+                    }
+                    .onAppear {
+                        viewModel.loadNextPageIfNeeded(currentArticleID: article.id)
+                    }
                 }
 
                 PaginationFooterView(
