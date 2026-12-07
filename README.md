@@ -13,14 +13,13 @@
 
 ### Screenshots
 
-<!-- Save screenshots into `docs/media/` or replace these paths with uploaded GitHub asset URLs -->
-| Discover Feed | Offline Saved Library |
-| :---: | :---: |
-| ![Discover Feed](docs/media/01-discover-feed.png) | ![Saved Library](docs/media/02-saved-library.png) |
+| Discover — Top | Discover — Latest | Discover — Ask HN | Discover — Show HN |
+| :---: | :---: | :---: | :---: |
+| ![Discover Top](docs/media/01-discover-top.jpeg) | ![Discover Latest](docs/media/02-discover-latest.jpeg) | ![Discover Ask HN](docs/media/03-discover-ask-hn.jpeg) | ![Discover Show HN](docs/media/04-discover-show-hn.jpeg) |
 
-| Distraction-Free Reader | Comments & Offline Mode |
-| :---: | :---: |
-| ![Article Reader](docs/media/03-article-reader.png) | ![Comments & Offline Banner](docs/media/04-comments-offline.png) |
+| Saved Library | Ready Offline | Filter & Search | Empty State |
+| :---: | :---: | :---: | :---: |
+| ![Saved Library](docs/media/05-saved-all.jpeg) | ![Ready Offline](docs/media/06-saved-ready-offline.jpeg) | ![Filter & Search](docs/media/07-saved-pending-empty.jpeg) | ![Empty State](docs/media/08-saved-empty-state.jpeg) |
 
 ---
 
