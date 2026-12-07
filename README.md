@@ -6,10 +6,9 @@
 
 ## Demo & Screenshots
 
-<!-- Paste your video walkthrough link or drag-and-drop an MP4/MOV file directly into GitHub's README editor below -->
 ### Video Walkthrough
 
-> **[Add Demo Video Link Here](#)** — *Record a walkthrough on Simulator or iPhone (feed discovery → bookmarking → Airplane Mode offline reading) and paste the video URL or upload an MP4 here.*
+> **[Watch Demo Video (Google Drive)](https://drive.google.com/file/d/1Xsf1F16TNwFsSltFM3Q4CMrG8Ng6EwVi/view?usp=drivesdk)** — *Walkthrough of feed discovery, bookmarking, and offline reading.*
 
 ### Screenshots
 
